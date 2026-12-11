@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #0b0c0e;
+  --color-surface: #121317;
+  --color-line: #24272e;
+  --color-text: #eceef2;
+  --color-muted: #868b96;
+  --color-accent: #8ab4ff;
+  --color-accent-ink: #0b0c0e;
+  --color-ok: #5fd39a;
+  --color-warn: #e6b450;
+  --color-danger: #f07178;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  color-scheme: dark;
+}
+
+/* Liquid Glass na web: material translúcido que desfoca e refrata o que está atrás,
+   com borda de luz no topo. Sem transparência quando o sistema pede menos transparência. */
+@utility glass {
+  background: color-mix(in oklab, white 7%, transparent);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid color-mix(in oklab, white 14%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, white 18%, transparent),
+    0 24px 60px -24px rgb(0 0 0 / 0.7);
+}
+
+@utility glass-pill {
+  background: color-mix(in oklab, white 12%, transparent);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass {
+    background: rgb(22 24 30 / 0.94);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: rgb(20 22 28 / 0.96);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+body {
+  @apply bg-bg text-text font-sans antialiased;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tema claro: mesmos tokens com outros valores. As classes de cor leem essas variáveis. */
+[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #f5f6f8;
+  --color-surface: #ffffff;
+  --color-line: #d9dde3;
+  --color-text: #15171c;
+  --color-muted: #5c6370;
+  --color-accent: #2f6fe4;
+  --color-accent-ink: #ffffff;
+  --color-ok: #15875a;
+  --color-warn: #a86d00;
+  --color-danger: #c83b45;
+}
+
+[data-theme="light"] .glass {
+  background: color-mix(in oklab, white 55%, transparent);
+  border-color: color-mix(in oklab, black 8%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, white 80%, transparent),
+    0 24px 60px -28px rgb(20 24 32 / 0.25);
+}
+
+[data-theme="light"] .glass-pill {
+  background: color-mix(in oklab, black 6%, transparent);
+}
+
+::selection {
+  background: color-mix(in oklab, var(--color-accent) 35%, transparent);
+  color: var(--color-text);
+}
+
+/* Foco visível para navegação por teclado. */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.skip-link {
+  @apply sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-xl focus:bg-accent focus:px-4 focus:py-2 focus:text-accent-ink;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
