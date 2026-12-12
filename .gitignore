@@ -1,1 +1,5 @@
 node_modules
+# build gerado pelo `pnpm build`; o Vercel gera o seu próprio
+dist
+# vínculo local com o projeto Vercel (projectId/orgId), criado pelo `vercel link`
+.vercel
