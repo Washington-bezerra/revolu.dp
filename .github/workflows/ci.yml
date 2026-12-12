@@ -1,0 +1,120 @@
+# Nome que aparece aba "Actions" do GitHub.
+name: CI e Deploy
+
+# Quando o workflow roda.
+on:
+  # Qualquer push, em qualquer branch: roda as checagens.
+  push:
+  # Qualquer Pull Request aberto: roda as checagens.
+  pull_request:
+
+# Permissão mínima: o workflow só lê o código e nunca escreve no repositório.
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------
+  # 1) CHECAGENS: rodam sempre (push e PR).
+  # Se algo falhar aqui, os deploys nem começam.
+  # ---------------------------------------------------------------
+  check:
+    name: Lint, tipos, testes e build
+    runs-on: ubuntu-latest
+    steps:
+      # Copia o código do repositório para a máquina do GitHub.
+      - uses: actions/checkout@v4
+
+      # Instala o pnpm na versão declarada no campo "packageManager" do package.json.
+      - uses: pnpm/action-setup@v4
+
+      # Instala o Node na versão do .nvmrc e guarda cache das dependências.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # --frozen-lockfile: falha se o pnpm-lock.yaml não bater com o package.json.
+      # Garante que o CI instala exatamente o que você testou localmente.
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Checagem de tipos
+        run: pnpm typecheck
+
+      - name: Testes
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+  # ---------------------------------------------------------------
+  # 2) PREVIEW: só para a branch homolog, e só se as checagens passarem.
+  # Gera uma URL de teste para você validar antes da main.
+  # ---------------------------------------------------------------
+  deploy-preview:
+    name: Deploy de preview (homolog)
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/homolog'
+    runs-on: ubuntu-latest
+    # Segredos do Vercel, vindos do GitHub (Settings → Secrets → Actions).
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # "vercel pull": baixa as configurações do projeto no Vercel
+      # (comando de build, pasta de saída, variáveis de ambiente) para ambiente de preview.
+      - name: Baixar configuração do Vercel (preview)
+        run: npx vercel@latest pull --yes --environment=preview --token="$VERCEL_TOKEN"
+
+      # "vercel build": roda o build na própria máquina do GitHub,
+      # gerando a saída em .vercel/output.
+      - name: Build para preview
+        run: npx vercel@latest build --token="$VERCEL_TOKEN"
+
+      # "vercel deploy --prebuilt": envia a saída pronta para o Vercel
+      # (sem --prod, então é um preview, não a produção).
+      - name: Publicar preview
+        run: npx vercel@latest deploy --prebuilt --token="$VERCEL_TOKEN"
+
+  # ---------------------------------------------------------------
+  # 3) PRODUÇÃO: só para a branch main, e só se as checagens passarem.
+  # Mesmo fluxo do preview, mas com --prod.
+  # ---------------------------------------------------------------
+  deploy-production:
+    name: Deploy de produção (main)
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Baixar configuração do Vercel (produção)
+        run: npx vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+
+      - name: Build para produção
+        run: npx vercel@latest build --prod --token="$VERCEL_TOKEN"
+
+      # --prod: publica na URL de produção do projeto.
+      - name: Publicar produção
+        run: npx vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN"
